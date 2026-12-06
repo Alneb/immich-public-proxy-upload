@@ -1,0 +1,98 @@
+{
+  "_comment": [
+    "The fork, expressed as data rather than as a pile of shell.",
+    "",
+    "`additive` paths exist only in the fork, so they are COPIED into an upstream",
+    "checkout and can never conflict - git has nothing to merge them against.",
+    "",
+    "`patched` paths are upstream files the fork edits. They are applied as a",
+    "3-way git patch, which merges against whatever upstream looks like today",
+    "rather than matching fixed text. `required: true` means a failure to apply",
+    "aborts the build: a half-applied security fix must never ship.",
+    "",
+    "`jsonMerge` paths are merged as DATA, not text. config.json and package.json",
+    "conflict textually on almost every upstream change but merge perfectly as",
+    "objects, so they bypass the patch entirely."
+  ],
+  "baseCommit": "bbb4dd14916bf88d211baad03deb5bca06983d4a",
+  "additive": [
+    "app/src/upload",
+    "app/src/security",
+    "app/src/client/upload",
+    "app/public/upload.css",
+    "app/tests/uploadSniff.test.ts",
+    "app/tests/uploadScreen.test.ts",
+    "app/tests/uploadFilename.test.ts",
+    "app/tests/uploadGuard.test.ts",
+    "app/tests/uploadPin.test.ts",
+    "app/tests/uploadRoute.test.ts",
+    "app/tests/uploadDeep.test.ts",
+    "app/tests/uploadHardening.test.ts",
+    "app/tests/uploadRealMedia.test.ts",
+    "app/tests/secureCookie.test.ts",
+    "app/tests/uploadEndToEnd.test.ts"
+  ],
+  "patched": [
+    {
+      "path": "app/src/index.ts",
+      "required": true,
+      "why": "mounts the upload routes and applies security fixes S1/S2/S3/S5/S7"
+    },
+    {
+      "path": "app/src/types.ts",
+      "required": true,
+      "why": "SharedLink.allowUpload - without it the upload gate cannot read Immich's flag"
+    },
+    {
+      "path": "app/src/shared/types.ts",
+      "required": true,
+      "why": "UploadConfig, the client-visible contract"
+    },
+    {
+      "path": "app/src/stream/asset.ts",
+      "required": true,
+      "why": "S4 - always set Content-Disposition, closing an inline-serve XSS"
+    },
+    {
+      "path": "app/src/gallery/builder.ts",
+      "required": false,
+      "why": "S6 defensive copy, and passes the upload config to the view. Without it the API still works; the button does not appear"
+    },
+    {
+      "path": "app/src/view/gallery.tsx",
+      "required": false,
+      "why": "loads the upload client and renders the empty state. Cosmetic - skipping it leaves a working upload API with no UI"
+    },
+    {
+      "path": "app/src/encrypt.ts",
+      "required": true,
+      "why": "A1 - AES-256-GCM instead of unauthenticated CBC; index.ts and pin.ts pass the auth tag and expect it to be verified"
+    }
+  ],
+  "jsonMerge": [
+    {
+      "path": "app/config.json",
+      "pointer": "ipp",
+      "keys": [
+        "upload",
+        "trustProxy",
+        "secureCookies",
+        "securityHeaders"
+      ]
+    },
+    {
+      "path": "app/package.json",
+      "pointer": "dependencies",
+      "keys": [
+        "busboy"
+      ]
+    },
+    {
+      "path": "app/package.json",
+      "pointer": "devDependencies",
+      "keys": [
+        "@types/busboy"
+      ]
+    }
+  ]
+}

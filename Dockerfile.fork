@@ -1,0 +1,47 @@
+# Build the fork exactly as it sits in this repository.
+#
+# Deterministic: what you tested locally is what ships. This is the image to
+# run in production. Its sibling, Dockerfile.upstream, instead fetches a fresh
+# upstream release and applies the fork to it - useful for tracking upstream,
+# but by definition it builds something you have not run yet.
+#
+# The contract is identical to upstream's Dockerfile - same port, same env
+# vars, same healthcheck path, same non-root user - so this is a drop-in
+# replacement in an existing compose file.
+
+FROM node:lts-alpine AS builder
+
+USER node
+WORKDIR /app
+COPY --chown=node:node app/ ./
+
+RUN npm ci \
+    && npx tsc \
+    && npx tsc -p tsconfig.client.json
+
+# Run the suite inside the build. An image that fails its own security tests
+# must not be producible: the upload path's content gate is only as good as
+# the tests that prove it still rejects what it should.
+RUN npx vitest run
+
+FROM node:lts-alpine AS runner
+
+RUN apk --no-cache add curl
+
+USER node
+WORKDIR /app
+COPY --from=builder --chown=node:node app/ ./
+
+RUN npm ci --omit=dev
+
+ARG PACKAGE_VERSION
+ENV APP_VERSION=${PACKAGE_VERSION}
+ENV NODE_ENV=production
+
+# Staging directory for in-flight uploads. Created here so it exists with the
+# right ownership even when no tmpfs is mounted over it. Mount a tmpfs at this
+# path to keep uploads off disk entirely:
+#   tmpfs: [ "/tmp/ipp-uploads:mode=700,uid=1000,gid=1000" ]
+RUN mkdir -p /tmp/ipp-uploads && chmod 700 /tmp/ipp-uploads
+
+CMD ["node", "dist/index.js" ]

@@ -1,0 +1,233 @@
+// Viewport-based tile / header lifecycle. Only tiles within viewport ± 1
+// viewport-height buffer exist in the DOM at any moment. The image-src
+// lifecycle (lazy load / unload of `img.src`) is part of the same loop.
+
+import {
+  state,
+  IMAGE_LOAD_MARGIN_PX,
+  SCROLL_SETTLE_MS,
+  BUFFER_VIEWPORTS,
+  STICKY_TILE_LIMIT,
+  type HeaderEntry
+} from './state.js'
+import { computeLayout } from './layout.js'
+import { createTile } from './tiles.js'
+import { createGroupCheckbox } from './selection.js'
+import { refreshScrubber } from './scrubber.js'
+
+/**
+ * Translate the current window viewport into container-relative coordinates
+ * (so layout entries' absolute `top` values can be compared directly) and
+ * extend by `BUFFER_VIEWPORTS` worth of viewport height in each direction.
+ * The buffer is what lets tiles fade in just before they scroll into view
+ * instead of popping in at the edge.
+ */
+function getVisibleRange () {
+  if (!state.container) return { top: 0, bottom: 0 }
+  const containerTop = state.container.getBoundingClientRect().top
+  const viewportTopInContainer = -containerTop
+  const viewportBottomInContainer = viewportTopInContainer + window.innerHeight
+  const buffer = window.innerHeight * BUFFER_VIEWPORTS
+  return {
+    top: viewportTopInContainer - buffer,
+    bottom: viewportBottomInContainer + buffer
+  }
+}
+
+/*
+  [FORK] The header gained a select-all control for its own date group, as in
+  Immich's timeline.
+
+  This is the only fork edit in this file, and it is kept to a call plus an
+  append on purpose. `createGroupCheckbox` lives in `selection.ts`: this module
+  owns the render loop and knows nothing about selection, and teaching it would
+  mean importing the selection set, the "is this group already selected" rule,
+  and the toggle semantics. Passing the indices out and getting an element back
+  keeps all of that on the other side of the boundary - and keeps this hunk
+  small enough to re-apply by hand if upstream ever rewrites the function.
+
+  `label` is still written with textContent, before the control is appended,
+  so the append cannot be reordered into an innerHTML rewrite by accident.
+*/
+function createHeader (header: HeaderEntry): HTMLElement {
+  const el = document.createElement('h2')
+  el.className = 'group-header'
+  el.style.top = header.top + 'px'
+  const label = document.createElement('span')
+  label.textContent = header.label
+  el.appendChild(createGroupCheckbox(header.indices))
+  el.appendChild(label)
+  return el
+}
+
+/**
+ * Bring the DOM in line with the current visible range: create tiles and
+ * headers that should now be on screen, remove ones that have scrolled out.
+ * Idempotent; safe to call multiple times per frame (scroll handler does).
+ */
+export function virtualize () {
+  if (!state.container || !state.layout.length) return
+  const { top, bottom } = getVisibleRange()
+
+  // Tiles
+  const neededTiles = new Set<number>()
+  for (const l of state.layout) {
+    if (!l) continue
+    if (l.top + l.height < top) continue
+    if (l.top > bottom) break
+    neededTiles.add(l.index)
+  }
+  // Sticky tiles (see state.stickyTiles): bump in-range ones to the tail,
+  // evict overflow from the head, keep the rest. Only ever blocks removal.
+  for (const index of neededTiles) {
+    if (state.stickyTiles.delete(index)) state.stickyTiles.add(index)
+  }
+  if (state.stickyTiles.size > STICKY_TILE_LIMIT) {
+    let overflow = state.stickyTiles.size - STICKY_TILE_LIMIT
+    for (const index of state.stickyTiles) {
+      if (overflow <= 0) break
+      if (neededTiles.has(index)) continue
+      state.stickyTiles.delete(index)
+      overflow--
+    }
+  }
+  for (const index of state.stickyTiles) neededTiles.add(index)
+  syncRendered(neededTiles, state.renderedTiles, createTile)
+
+  // Group headers (when grouping is enabled; headers is empty otherwise)
+  const neededHeaders = new Set<string>()
+  for (const h of state.headers) {
+    if (h.top + h.height < top) continue
+    if (h.top > bottom) break
+    neededHeaders.add(h.label)
+  }
+  syncRendered(neededHeaders, state.renderedHeaders, (label) => {
+    const h = state.headers.find(x => x.label === label)
+    return h ? createHeader(h) : null
+  })
+}
+
+/**
+ * Reconcile a Map of rendered DOM elements against the set of keys that
+ * should currently be on screen: remove elements whose key is no longer
+ * needed, then create + append elements for keys that aren't rendered yet.
+ *
+ * The `create` callback may return `null` when the key can't be resolved
+ * (e.g. a stale header label that no longer matches any layout entry); in
+ * that case nothing is added for the key and the Map is left alone.
+ */
+function syncRendered<K> (
+  needed: Set<K>,
+  rendered: Map<K, HTMLElement>,
+  create: (key: K) => HTMLElement | null
+): void {
+  if (!state.container) return
+  for (const [key, el] of rendered) {
+    if (!needed.has(key)) {
+      el.remove()
+      rendered.delete(key)
+    }
+  }
+  for (const key of needed) {
+    if (rendered.has(key)) continue
+    const el = create(key)
+    if (!el) continue
+    state.container.appendChild(el)
+    rendered.set(key, el)
+  }
+}
+
+/**
+ * Recompute the layout when the container width has actually changed, then
+ * re-virtualize and load images for the visible range. If the width is the
+ * same as last time (e.g. a resize fired but the gallery column is unchanged)
+ * the cached layout is reused and only virtualize runs.
+ *
+ * Called from the ResizeObserver in init.ts.
+ */
+export function computeLayoutAndRender () {
+  if (!state.container) return
+  const containerW = state.container.clientWidth
+  if (containerW <= 0) return
+  if (containerW === state.lastContainerW) {
+    virtualize()
+    return
+  }
+  state.lastContainerW = containerW
+
+  const result = computeLayout(containerW)
+  state.layout = result.layout
+  state.headers = result.headers
+  state.container.style.height = result.totalHeight + 'px'
+
+  for (const [, el] of state.renderedTiles) el.remove()
+  state.renderedTiles.clear()
+  for (const [, el] of state.renderedHeaders) el.remove()
+  state.renderedHeaders.clear()
+  // Otherwise virtualize() would rebuild every seen tile at once
+  state.stickyTiles.clear()
+
+  virtualize()
+  loadVisibleTiles()
+  /*
+    [FORK] Every tile's `top` just moved, so the timeline rail's positions are
+    all stale. One call, deliberately: the rail owns its own rebuild, this
+    module only says "the layout changed".
+  */
+  refreshScrubber()
+}
+
+/**
+ * Walk the currently rendered tiles and toggle their `<img>` src based on
+ * proximity to the viewport. Tiles within IMAGE_LOAD_MARGIN_PX get their
+ * `data-src` promoted to `src` (browser fetches the thumbnail); tiles far
+ * off-screen with an unfinished load have their `src` parked back into
+ * `data-src` so the browser cancels the fetch.
+ *
+ * Run after scroll has settled, not on every scroll tick.
+ */
+export function loadVisibleTiles () {
+  if (!state.container) return
+  const vpHeight = window.innerHeight
+  const containerTop = state.container.getBoundingClientRect().top
+  for (const a of state.renderedTiles.values()) {
+    const img = a.firstElementChild
+    if (!(img instanceof HTMLImageElement)) continue
+    if (img.complete && img.src && !img.dataset.src) continue
+    const aTopInVp = containerTop + parseFloat(a.style.top || '0')
+    const aHeight = parseFloat(a.style.height || '0')
+    const isFar = aTopInVp + aHeight < -IMAGE_LOAD_MARGIN_PX ||
+      aTopInVp > vpHeight + IMAGE_LOAD_MARGIN_PX
+    if (isFar) {
+      if (img.src && !img.complete) {
+        img.dataset.src = img.src
+        img.removeAttribute('src')
+      }
+    } else if (img.dataset.src) {
+      img.src = img.dataset.src
+      img.removeAttribute('data-src')
+    }
+  }
+}
+
+let scrollFrame: number | null = null
+let loadTimer: ReturnType<typeof setTimeout> | null = null
+
+/**
+ * Window scroll handler. Coalesces virtualize calls into the next animation
+ * frame and debounces the more expensive image-src lifecycle by
+ * SCROLL_SETTLE_MS so we don't thrash `img.src` during fast flings.
+ */
+export function onScroll () {
+  if (scrollFrame == null) {
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = null
+      virtualize()
+    })
+  }
+  if (loadTimer) clearTimeout(loadTimer)
+  loadTimer = setTimeout(() => {
+    loadTimer = null
+    loadVisibleTiles()
+  }, SCROLL_SETTLE_MS)
+}

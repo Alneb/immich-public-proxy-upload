@@ -1,0 +1,467 @@
+/*
+  [FORK] Upload UI styles.
+
+  A separate stylesheet, loaded only on shares that accept uploads, so this
+  file never conflicts when merging an upstream release. Everything below uses
+  the custom properties already declared in style.css (--color-bg, --color-fg,
+  --color-primary, --color-gray, --gutter, --font-sans), which is what keeps
+  the upload controls looking native to the gallery and gives dark mode for
+  free - style.css redefines those tokens under prefers-color-scheme.
+*/
+
+/*
+  Hidden means hidden, unconditionally.
+
+  `#upload-dropzone { display: flex }` below overrides the browser's built-in
+  `[hidden] { display: none }`, so without this guard the drop overlay - a
+  full-window primary-tinted panel - paints for a frame while the page loads.
+  Declared first and marked !important so no later rule and no parse ordering
+  can bring it back.
+*/
+#upload-dropzone[hidden],
+#upload-panel[hidden],
+#upload-refresh[hidden],
+.upload-pin-backdrop[hidden] {
+  display: none !important;
+}
+
+/*
+  ===== Header action group =====
+
+  Moved to style.css. `.header-actions` / `.header-action` are now the shared
+  button language for every icon action in the page chrome - header pill,
+  selection toolbar, upload control - rather than a second set defined here
+  that had to be kept in visual sync with upstream's `#download-all` by hand.
+
+  Nothing upload-specific remains: the upload button is styled entirely by
+  `.header-action`, which is the point.
+*/
+
+/* ===== Drop overlay ===== */
+
+#upload-dropzone {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  backdrop-filter: blur(2px);
+  pointer-events: none; /* never intercept the drop itself */
+}
+
+#upload-dropzone[hidden] {
+  display: none;
+}
+
+.dropzone-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 48px 64px;
+  border: 2px dashed var(--color-primary);
+  border-radius: 24px;
+  background-color: color-mix(in srgb, var(--color-primary) 6%, transparent);
+  color: var(--color-fg);
+}
+
+.dropzone-inner svg {
+  width: 48px;
+  height: 48px;
+  color: var(--color-primary);
+}
+
+.dropzone-inner p {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+/* ===== Queue panel ===== */
+
+#upload-panel {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 55;
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(60vh, 520px);
+  display: flex;
+  flex-direction: column;
+  /* Immich uses a large corner radius (rounded-3xl) on its floating cards. */
+  border-radius: 24px;
+  border: 1px solid var(--color-gray);
+  background-color: var(--color-bg);
+  color: var(--color-fg);
+  box-shadow: 0 4px 24px rgb(0 0 0 / 14%);
+  overflow: hidden;
+}
+
+#upload-panel[hidden] {
+  display: none;
+}
+
+.upload-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 8px 12px 16px;
+  border-bottom: 1px solid var(--color-gray);
+}
+
+.upload-summary {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.upload-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-fg);
+  cursor: pointer;
+}
+
+.upload-close:hover,
+.upload-close:focus-visible {
+  background-color: color-mix(in srgb, var(--color-fg) 10%, transparent);
+  outline: none;
+}
+
+.upload-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.upload-list {
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.upload-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 10px;
+}
+
+.upload-item + .upload-item {
+  margin-top: 2px;
+}
+
+.upload-thumb {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  /* Immich's asset thumbnails are softly rounded squares. */
+  border-radius: 10px;
+  background-color: var(--color-gray);
+  overflow: hidden;
+}
+
+.upload-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.upload-thumb svg {
+  width: 20px;
+  height: 20px;
+  opacity: 0.5;
+}
+
+.upload-item-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.upload-name {
+  display: block;
+  font-size: 13px;
+  /* A hostile filename is long and has no spaces; clip rather than let it
+     stretch the panel. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload-status {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.upload-item-error .upload-status {
+  color: rgb(220 38 38);
+  opacity: 1;
+}
+
+.upload-item-done .upload-status {
+  color: rgb(21 128 61);
+  opacity: 1;
+}
+
+.upload-progress {
+  margin-top: 6px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--color-gray);
+  overflow: hidden;
+}
+
+.upload-progress-bar {
+  height: 100%;
+  background-color: var(--color-primary);
+  transition: width 0.2s linear;
+}
+
+.upload-retry {
+  flex: 0 0 auto;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--color-fg) 10%, transparent);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.upload-retry:hover,
+.upload-retry:focus-visible {
+  background-color: color-mix(in srgb, var(--color-fg) 18%, transparent);
+  outline: none;
+}
+
+.upload-tick {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+  color: var(--color-bg);
+}
+
+.upload-tick svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ===== Refresh pill ===== */
+
+#upload-refresh {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 58;
+  transform: translateX(-50%);
+  padding: 12px 24px;
+  border: none;
+  /* Immich's pills are fully rounded. */
+  border-radius: 999px;
+  background-color: var(--color-primary);
+  color: var(--color-bg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 24%);
+}
+
+/* ===== PIN dialog ===== */
+
+.upload-pin-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgb(0 0 0 / 55%);
+}
+
+.upload-pin-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(320px, calc(100vw - 32px));
+  padding: 24px;
+  border-radius: 24px;
+  background-color: var(--color-bg);
+  color: var(--color-fg);
+}
+
+.upload-pin-dialog label {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.upload-pin-dialog input {
+  padding: 12px 14px;
+  border: 1px solid var(--color-gray);
+  border-radius: 12px;
+  background-color: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 16px; /* 16px stops iOS Safari zooming on focus */
+}
+
+.upload-pin-error {
+  margin: 0;
+  min-height: 18px;
+  font-size: 13px;
+  color: rgb(220 38 38);
+}
+
+.upload-pin-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.upload-pin-actions button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 20px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.upload-pin-cancel {
+  background-color: color-mix(in srgb, var(--color-fg) 10%, transparent);
+  color: var(--color-fg);
+}
+
+.upload-pin-submit {
+  background-color: var(--color-primary);
+  color: var(--color-bg);
+}
+
+.upload-pin-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ===== Empty state ===== */
+
+/*
+  An album with nothing in it renders a blank page upstream. With uploads on,
+  that is exactly the state the first visitor arrives in, so it needs to say
+  something. Rendered server-side in the gallery view.
+*/
+#gallery-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 64px var(--gutter);
+  text-align: center;
+  color: var(--color-fg);
+  opacity: 0.6;
+}
+
+#gallery-empty svg {
+  width: 40px;
+  height: 40px;
+}
+
+#gallery-empty p {
+  margin: 0;
+  font-size: 15px;
+}
+
+@media (max-width: 640px) {
+  #upload-panel {
+    right: 8px;
+    left: 8px;
+    bottom: 8px;
+    width: auto;
+  }
+  .dropzone-inner {
+    padding: 32px;
+  }
+}
+
+/*
+  ===== Upload confirmation =====
+
+  Shares the PIN dialog's shell (`.upload-pin-dialog`, backdrop, action row)
+  and widens it: this one carries a paragraph of consequence rather than a
+  single input, and 320px turns that into a column of five-word lines.
+
+  The warning is styled as a distinct block rather than as body text because
+  it is the reason the dialog exists. A visitor who reads nothing else on the
+  page should still come away knowing the upload cannot be undone.
+*/
+
+.upload-confirm-dialog {
+  width: min(440px, calc(100vw - 32px));
+  gap: 12px;
+}
+
+.upload-confirm-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.upload-confirm-heading svg {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  color: rgb(217 119 6);
+}
+
+.upload-confirm-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.upload-confirm-size {
+  margin: -4px 0 0 36px;
+  font-size: 13px;
+  opacity: 0.6;
+}
+
+.upload-confirm-warning {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  /* Amber rather than red: this is a consequence to understand, not an error
+     to recover from, and a red panel on a routine action trains people to
+     dismiss red panels. */
+  background-color: color-mix(in srgb, rgb(217 119 6) 10%, transparent);
+  border: 1px solid color-mix(in srgb, rgb(217 119 6) 25%, transparent);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.upload-confirm-dialog .upload-pin-actions {
+  margin-top: 4px;
+}

@@ -1,0 +1,18 @@
+node_modules/
+dist/
+app/public/js/
+.idea
+.env
+.directory
+/app/config.dev.json
+.npm-cache/
+
+# [FORK] Release archives.
+#
+# build.sh and the packaging step write tarballs of this repo. If one is
+# created inside the working tree, `git add -A` commits it - and the NEXT
+# tarball then contains the previous one, so each release doubles in size.
+# That happened once; this stops it recurring.
+*.tar.gz
+*.tgz
+

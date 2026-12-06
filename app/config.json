@@ -1,0 +1,126 @@
+{
+  "ipp": {
+    "responseHeaders": {
+      "Cache-Control": "public, max-age=2592000",
+      "Access-Control-Allow-Origin": "*"
+    },
+    "maxDownloadQuality": "original",
+    "maxZoomQuality": "preview",
+    "motionPhotos": true,
+    "downloadedFilename": 0,
+    "allowDownload": 0,
+    "allowSlugLinks": true,
+    "showHomePage": true,
+    "showMetadata": {
+      "description": {
+        "caption": false,
+        "sidebar": false
+      },
+      "exif": {
+        "dateTimeOriginal": false,
+        "timeZone": false,
+        "fileName": false,
+        "dimensions": false,
+        "fileSize": false,
+        "make": false,
+        "model": false,
+        "lensModel": false,
+        "exposureTime": false,
+        "iso": false,
+        "fNumber": false,
+        "focalLength": false
+      },
+      "location": {
+        "city": false,
+        "state": false,
+        "country": false,
+        "gps": false
+      }
+    },
+    "customInvalidResponse": false,
+    "gallery": {
+      "singleImage": false,
+      "singleVideo": true,
+      "singleItemAutoOpen": true,
+      "showTitle": true,
+      "showDescription": false,
+      "showExpiryDate": false,
+      "expiryDateFormat": "YYYY-MM-DD",
+      "expiryDateLocale": "",
+      "groupByDate": false,
+      "timeline": true,
+      "showDownloadZip": true,
+      "cacheTime": 300
+    },
+    "lightbox": {
+      "showArrows": true,
+      "showDownload": true,
+      "mobileArrows": false,
+      "autoPlayVideos": false
+    },
+    "upload": {
+      "enabled": false,
+      "path": "upload",
+      "maxFileSizeMb": 4096,
+      "maxFilesPerRequest": 500,
+      "maxRequestSizeMb": 32768,
+      "maxStagingMb": 65536,
+      "allowedExtensions": [
+        "jpg",
+        "jpeg",
+        "png",
+        "webp",
+        "avif",
+        "gif",
+        "heic",
+        "heif",
+        "tif",
+        "tiff",
+        "mp4",
+        "mov",
+        "webm",
+        "mkv",
+        "avi",
+        "3gp",
+        "m4v"
+      ],
+      "requireMagicByteMatch": true,
+      "deepValidation": true,
+      "codecAllowlist": true,
+      "tempDir": "",
+      "csrf": true,
+      "pin": "",
+      "rateLimit": {
+        "windowSec": 3600,
+        "perIp": 20000,
+        "perShare": 50000,
+        "maxBytesPerIpMb": 524288,
+        "globalConcurrency": 8
+      },
+      "pinRateLimit": {
+        "windowSec": 900,
+        "maxAttemptsPerIp": 10,
+        "lockoutSec": 900
+      },
+      "clamav": {
+        "enabled": false,
+        "host": "127.0.0.1",
+        "port": 3310,
+        "socket": "",
+        "timeoutMs": 30000,
+        "failClosed": true
+      },
+      "probe": {
+        "enabled": false,
+        "command": "ffprobe",
+        "timeoutMs": 20000,
+        "maxMemoryMb": 512,
+        "failClosed": true
+      },
+      "showUploadedImmediately": true
+    },
+    "trustProxy": false,
+    "secureCookies": "auto",
+    "securityHeaders": {}
+  }
+}

@@ -1,0 +1,1054 @@
+/*
+  Tokens ported from immich-app/immich v2.7.5 (web/src/app.css, 2026-05-23).
+  Re-check approximately once a year for visual drift.
+
+  Font note: Immich uses "GoogleSans" (Google's proprietary font, not freely
+  distributed). We use a system font stack with Inter from Google Fonts as a
+  visually-close substitute. Same approach Immich's open-source consumers use.
+*/
+
+/* Inter (OFL-1.1, see fonts/Inter-LICENSE.txt). Single variable WOFF2 covers
+   all weights from 100-900, so we can use any weight in CSS without an extra
+   network request. Vendored locally so IPP runs cleanly air-gapped. */
+@font-face {
+  font-family: 'Inter';
+  src: url('/share/static/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Immich light-mode tokens (RGB triplets so they compose via rgb(var(...))) */
+  --immich-primary: 66 80 175;
+  --immich-bg: 255 255 255;
+  --immich-fg: 0 0 0;
+  --immich-gray: 235 235 235;
+
+  /* Immich dark-mode tokens */
+  --immich-dark-primary: 172 203 250;
+  --immich-dark-bg: 10 10 10;
+  --immich-dark-fg: 229 231 235;
+  --immich-dark-gray: 33 33 33;
+
+  /* Active palette - light by default; html.dark overrides below */
+  --color-bg: rgb(var(--immich-bg));
+  --color-fg: rgb(var(--immich-fg));
+  --color-primary: rgb(var(--immich-primary));
+  --color-gray: rgb(var(--immich-gray));
+
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Horizontal inset for textual page content (title, description, group
+     headers). The grid itself goes edge-to-edge on mobile so it doesn't use
+     this value. */
+  --gutter: 32px;
+
+  /* [FORK] Width of the timeline rail's reserved column. `body.has-timeline`
+     gives the grid this much right margin so the rail never sits on top of a
+     tile, and the rail itself is exactly this wide. */
+  --scrubber-width: 56px;
+  /* [FORK] Height of the fixed select toolbar. Declared here because
+     `client/scrubber.ts` reads it to keep the rail clear of the toolbar, and
+     the toolbar measures 0 while it is hidden. */
+  --select-toolbar-height: 56px;
+
+  color-scheme: light;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --gutter: 8px;
+    /* Phones keep the edge-to-edge grid (see `body.has-timeline` below), so on
+       mobile this is a bare hit area laid OVER the last tile column - narrower
+       than the desktop value, because every pixel of it is a pixel of photo
+       that answers a tap with a seek instead of a lightbox. */
+    --scrubber-width: 32px;
+  }
+}
+
+html.dark {
+  --color-bg: rgb(var(--immich-dark-bg));
+  --color-fg: rgb(var(--immich-dark-fg));
+  --color-primary: rgb(var(--immich-dark-primary));
+  --color-gray: rgb(var(--immich-dark-gray));
+
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+}
+
+/* ===== Justified-rows / square-grid gallery (tiles are absolute-positioned by JS) ===== */
+
+#gallery {
+  /* Container is a positioned box; tiles are absolute-positioned by JS.
+     Container height is set explicitly so the scrollbar reflects the full
+     virtualized layout. */
+  position: relative;
+  margin: 0 var(--gutter) var(--gutter);
+}
+
+@media (max-width: 640px) {
+  /* Tiles go edge-to-edge on mobile, so the gallery doesn't use --gutter */
+  #gallery {
+    margin: 0;
+  }
+}
+
+#gallery a {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  text-decoration: none;
+  cursor: pointer;
+  background-color: var(--color-gray);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  /* left / top / width / height set per-tile by the client layout module;
+     background-image is the decoded thumbhash placeholder, set by `tiles.ts`. */
+}
+
+#gallery img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+
+/* Fade the thumbnail in once its bytes are decoded (web.js adds .loaded on
+   the img's load event). While opacity is 0 the <a>'s thumbhash / gray
+   background shows through, so the blurred thumbhash appears to resolve into
+   the sharp image rather than snap. Also masks the brief white flash Chrome /
+   Edge paint between `img.src` being set and the bytes actually rendering. */
+#gallery img.loaded {
+  opacity: 1;
+}
+
+#gallery a.thumb-error img {
+  display: none;
+}
+
+/* ===== Group headers (visible when ipp.groupGalleryByDate is enabled) ===== */
+
+.group-header {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 16px 0 8px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--color-fg);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  /* On mobile the gallery itself goes edge-to-edge, so the headers need
+     their own left padding to keep the text away from the screen edge. */
+  .group-header {
+    padding-left: var(--gutter);
+  }
+}
+
+/* ===== Selection mode (checkmark + selected state) ===== */
+
+.tile-check {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  background-color: rgba(0, 0, 0, 0.25);
+  opacity: 0;
+  transition: opacity 0.15s, background-color 0.15s, border-color 0.15s;
+  z-index: 2;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#gallery a:hover .tile-check,
+#gallery.select-mode .tile-check {
+  opacity: 1;
+}
+
+.tile-check svg {
+  width: 16px;
+  height: 16px;
+  color: #fff;
+  display: none;
+}
+
+#gallery a.selected .tile-check {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  opacity: 1;
+}
+
+#gallery a.selected .tile-check svg {
+  display: block;
+}
+
+#gallery a.selected {
+  outline: 3px solid var(--color-primary);
+  outline-offset: -3px;
+}
+
+.play-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 50px;
+  height: 50px;
+  background-image: url('/share/static/images/play.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  opacity: 0.5;
+}
+
+#gallery a:has(.play-icon):hover .play-icon {
+  opacity: 1;
+}
+
+/* Motion photo (Live Photo) indicator, top-right to match Immich's grid */
+.motion-icon {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 24px;
+  height: 24px;
+  color: #fff;
+  opacity: 0.85;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+}
+
+.motion-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ===== Header (title + asset count + download action) ===== */
+
+/*
+  [FORK] The header is two stacked rows, not one split row:
+
+      .header-bar    a floating pill of icon actions, right-aligned
+      .header-text   the album identity - title, then date range / count
+
+  Upstream had the title and the lone download link fighting for the same
+  flex row, which put a 44px circle at the optical centre of a 28px heading
+  and left nowhere to add a second or third action. Immich's own album view
+  (and the Photos header it descends from) separates them, and that is what
+  makes room for select / download / add without the row becoming a scramble.
+*/
+
+#header {
+  display: block;
+  color: var(--color-fg);
+  padding: 0 0 12px;
+}
+
+.header-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 12px var(--gutter) 0;
+}
+
+/*
+  The action group is server-rendered even when empty, because the upload
+  client looks it up to mount its button. Empty, it must take up no space -
+  and it stops being :empty the moment that button lands, with no JS involved.
+*/
+.header-actions:empty {
+  display: none;
+}
+
+.header-bar:has(.header-actions:empty) {
+  padding: 0;
+}
+
+/* A header carrying only actions (no title, no subtitle) shouldn't reserve
+   the full album-identity height below the pill. */
+#header:not(:has(.header-text)) {
+  padding-bottom: 4px;
+}
+
+/*
+  The pill. Immich groups the album actions into one rounded container rather
+  than scattering bare circles across the top edge; the container is what
+  makes a row of icons read as a toolbar instead of as clutter.
+*/
+.header-actions {
+  /* [FORK] Above the timeline rail (z-index 60). The rail measures the header
+     and starts below it, but a stacking guarantee costs nothing and a
+     mis-measured inset must never be able to eat a click on these buttons. */
+  position: relative;
+  z-index: 70;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--color-fg) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-fg) 8%, transparent);
+}
+
+.header-text {
+  padding: 12px var(--gutter) 0;
+  min-width: 0;
+}
+
+#header h1 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+  /* The album title is the page's one piece of brand colour, as in Immich's
+     own album view. */
+  color: var(--color-primary);
+}
+
+#header .subtitle {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: 400;
+  opacity: 0.6;
+  letter-spacing: 0.01em;
+}
+
+/*
+  One button language for every icon action in the chrome: header pill,
+  selection toolbar, upload control. `#download-all` is an <a> and the others
+  are <button>s, so the shared class carries everything and the element type
+  carries nothing.
+*/
+.header-action,
+.toolbar-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  text-decoration: none;
+  color: var(--color-fg);
+  cursor: pointer;
+  /* Colour and transform are separate transitions: the press feedback should
+     snap back faster than the hover wash fades. */
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.header-action:hover,
+.header-action:focus-visible,
+.toolbar-btn:hover,
+.toolbar-btn:focus-visible {
+  background-color: color-mix(in srgb, var(--color-fg) 9%, transparent);
+  outline: none;
+}
+
+.header-action:focus-visible,
+.toolbar-btn:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+.header-action:active,
+.toolbar-btn:active {
+  transform: scale(0.92);
+}
+
+/* Select mode active: the header button reads as a pressed toggle. */
+.header-action[aria-pressed="true"] {
+  background-color: var(--color-primary);
+  color: var(--color-bg);
+}
+
+.header-action svg,
+.toolbar-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+#album-description {
+  margin: 0;
+  padding: 0 var(--gutter) 16px;
+  color: var(--color-fg);
+  opacity: 0.7;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 640px) {
+  #header {
+    padding-bottom: 8px;
+  }
+  .header-bar {
+    padding-top: 8px;
+  }
+  .header-text {
+    padding-top: 8px;
+  }
+  #header h1 {
+    font-size: 26px;
+  }
+  #album-description {
+    padding-bottom: 12px;
+    font-size: 14px;
+  }
+}
+
+/* ===== Selection toolbar (fixed at top while select-mode is active) ===== */
+
+#select-toolbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--select-toolbar-height);
+  background: var(--color-bg);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-fg) 10%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  z-index: 100;
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--color-fg) 6%, transparent);
+}
+
+/* The display rule above is more specific than the browser's default
+   [hidden] { display: none } - explicitly override so the toolbar honors
+   the hidden attribute. */
+#select-toolbar[hidden] {
+  display: none;
+}
+
+#select-count {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 12px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--color-fg);
+}
+
+.toolbar-btn-text {
+  flex: 0 0 auto;
+  padding: 8px 16px;
+  background: transparent;
+  border: none;
+  color: var(--color-fg);
+  cursor: pointer;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color 0.15s;
+}
+
+.toolbar-btn-text:hover,
+.toolbar-btn-text:focus-visible {
+  background-color: color-mix(in srgb, var(--color-fg) 10%, transparent);
+  outline: none;
+}
+
+@media (max-width: 640px) {
+  #select-toolbar {
+    height: 48px;
+  }
+  #select-count {
+    font-size: 15px;
+    padding: 0 8px;
+  }
+  .toolbar-btn-text {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+}
+
+/* ============================================================================
+   Info sidebar. Docks to the right of the lightbox on desktop; becomes a
+   bottom sheet on narrow viewports.
+   ============================================================================ */
+
+.ipp-sidebar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 360px;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  border-left: 1px solid var(--color-gray);
+  z-index: 1700;
+  transform: translateX(100%);
+  transition: transform 200ms ease;
+  overflow-y: auto;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  padding: 0 8px 24px;
+}
+html.ipp-sidebar-open .ipp-sidebar {
+  transform: translateX(0);
+}
+
+/* On narrow viewports the sidebar becomes a bottom sheet so the photo isn't
+   crowded out. PhotoSwipe paddingFn skips the right-padding in this mode. */
+@media (max-width: 640px) {
+  .ipp-sidebar {
+    top: auto;
+    width: 100%;
+    height: 60vh;
+    border-left: none;
+    border-top: 1px solid var(--color-gray);
+    transform: translateY(100%);
+  }
+  html.ipp-sidebar-open .ipp-sidebar {
+    transform: translateY(0);
+  }
+}
+
+.ipp-sidebar-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 4px 8px;
+  position: sticky;
+  top: 0;
+  background: var(--color-bg);
+  z-index: 1;
+}
+
+.ipp-sidebar-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-fg);
+  cursor: pointer;
+  padding: 0;
+}
+.ipp-sidebar-close:hover {
+  background: rgba(127, 127, 127, 0.15);
+}
+.ipp-sidebar-close svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ipp-sidebar-title {
+  font-size: 18px;
+}
+
+.ipp-sidebar-section {
+  padding: 8px 16px;
+}
+
+.ipp-sidebar-heading {
+  font-size: 13px;
+  opacity: 0.7;
+  margin: 8px 0 4px;
+  font-weight: 500;
+}
+
+.ipp-sidebar-description {
+  margin: 0;
+  padding: 8px 0 16px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ipp-sidebar-row {
+  display: flex;
+  gap: 16px;
+  padding: 12px 0;
+}
+.ipp-sidebar-row-icon {
+  flex: 0 0 auto;
+  width: 24px;
+  color: var(--color-fg);
+  opacity: 0.8;
+}
+.ipp-sidebar-row-icon svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+.ipp-sidebar-row-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ipp-sidebar-row-body p {
+  margin: 0 0 4px;
+  word-break: break-word;
+}
+.ipp-sidebar-filename {
+  font-weight: 500;
+}
+.ipp-sidebar-lens {
+  font-weight: 500;
+}
+.ipp-sidebar-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.ipp-sidebar-date-primary {
+  font-weight: 500;
+}
+.ipp-sidebar-row-body .ipp-sidebar-date-secondary {
+  margin-bottom: 0;
+}
+
+.ipp-sidebar-coords {
+  font-size: 13px;
+  opacity: 0.7;
+  margin: 4px 0 4px;
+}
+.ipp-sidebar-osm {
+  color: var(--color-primary);
+  text-decoration: underline;
+  font-size: 13px;
+}
+
+.ipp-sidebar-empty {
+  padding: 16px;
+  opacity: 0.6;
+  text-align: center;
+}
+
+/* ============================================================================
+   [FORK] Standalone pages served outside the gallery - currently the password
+   gate. Previously these loaded pico.min.css, a second CSS framework used by
+   nothing else, which is why they read as a different product: different type,
+   different controls, and no dark mode at all.
+
+   They now use the tokens above, so the page a visitor meets FIRST already
+   looks like the gallery behind it.
+   ============================================================================ */
+
+body.centered-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  /*
+    `height: auto` overrides the global `html, body { height: 100% }` rule.
+    That rule pins the body to exactly viewport height, which is right for the
+    gallery (its container sets its own height) but wrong here: on a short
+    window - mobile landscape, or a browser with a lot of chrome - the card is
+    taller than the viewport, and a fixed-height body with the default
+    `overflow: visible` lets it spill somewhere nothing can scroll to.
+
+    auto + min-height means "fill the viewport, but grow past it if you must",
+    and the page then scrolls normally. 100dvh rather than 100vh so mobile
+    browser chrome does not push the card off-centre.
+  */
+  height: auto;
+  min-height: 100dvh;
+}
+
+.auth-card {
+  width: min(400px, 100%);
+  padding: 32px;
+  border-radius: 24px;
+  background-color: var(--color-bg);
+  border: 1px solid color-mix(in srgb, var(--color-fg) 10%, transparent);
+  /* A shadow rather than a heavier border: on a white page the card should
+     lift, not be outlined. Tuned to stay invisible on the dark background. */
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-fg) 4%, transparent),
+              0 12px 32px color-mix(in srgb, var(--color-fg) 8%, transparent);
+  text-align: center;
+}
+
+.auth-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 20px;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
+
+.auth-badge svg {
+  width: 26px;
+  height: 26px;
+}
+
+.auth-card h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.auth-lede {
+  margin: 8px 0 24px;
+  font-size: 14px;
+  line-height: 1.5;
+  opacity: 0.6;
+}
+
+/* The form itself is left-aligned inside the centred card: a label and an
+   input centred under a heading look like a ransom note. */
+#unlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.auth-label {
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+#unlock input[type="password"] {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-fg) 18%, transparent);
+  border-radius: 12px;
+  background-color: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 16px; /* 16px stops iOS Safari zooming the page on focus */
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+#unlock input[type="password"]:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 22%, transparent);
+}
+
+#unlock.has-error input[type="password"] {
+  border-color: rgb(220 38 38);
+}
+
+.auth-error {
+  /* Reserves its line whether or not there is a message, so the button does
+     not jump down the page the moment a password is refused. */
+  margin: 0;
+  min-height: 18px;
+  font-size: 13px;
+  line-height: 18px;
+  color: rgb(220 38 38);
+}
+
+.auth-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 12px 16px;
+  border: none;
+  border-radius: 12px;
+  background-color: var(--color-primary);
+  color: var(--color-bg);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.1s;
+}
+
+.auth-submit:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.auth-submit:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.auth-submit:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 35%, transparent);
+}
+
+.auth-submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.auth-submit svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 480px) {
+  .auth-card {
+    padding: 24px;
+    border-radius: 20px;
+  }
+}
+
+/* The root placeholder page's logo. Deliberately faint: this page exists to
+   say "nothing here", not to advertise. */
+.home-mark img {
+  width: min(280px, 60vw);
+  height: auto;
+  opacity: 0.28;
+  transition: opacity 0.2s;
+}
+
+.home-mark:hover img,
+.home-mark:focus-visible img {
+  opacity: 0.45;
+}
+
+/* ===== [FORK] Date-group select-all control =====
+
+   The round checkbox on each date-group header, as in Immich's timeline.
+   Three states, because the control should say what clicking it will DO, not
+   only what is currently true:
+
+     (default)  nothing in this group is selected
+     .partial   some are  -> clicking completes the group
+     .checked   all are   -> clicking clears it
+
+   Mirrors `.tile-check` deliberately: it is the same gesture at a different
+   scale, so it should be the same object. */
+
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.group-check {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--color-fg) 35%, transparent);
+  background-color: transparent;
+  color: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* Revealed on hover of the header, or whenever selection mode is active -
+     the same discoverability rule the tile checkmarks follow. */
+  opacity: 0;
+  transition: opacity 0.15s, background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+/* Headers are children of #gallery, so select-mode reveals them directly. */
+.group-header:hover .group-check,
+.group-check:focus-visible,
+#gallery.select-mode .group-check,
+.group-check.checked,
+.group-check.partial {
+  opacity: 1;
+}
+
+.group-check:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+.group-check svg {
+  width: 14px;
+  height: 14px;
+}
+
+.group-check.checked {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-bg);
+}
+
+/* Partial: the ring fills to the brand colour but the tick stays hidden, so
+   "some" is visibly distinct from "all" rather than a second shade of it. */
+.group-check.partial {
+  border-color: var(--color-primary);
+  background-color: color-mix(in srgb, var(--color-primary) 25%, transparent);
+}
+
+/* ============================================================================
+   [FORK] Timeline scrubber — the date rail down the right edge.
+
+   Fades in on scroll and out after ~1.5s idle (the client toggles `.visible`),
+   so it is available when you are moving and invisible when you are looking.
+   The rail is a narrow visual line inside a much wider hit area: a 4px target
+   is unusable with a finger and only barely usable with a mouse.
+   ============================================================================ */
+
+#scrubber {
+  position: fixed;
+  /* [FORK] Set by client/scrubber.ts to clear the header's action pill and the
+     select toolbar. The rail used to run the full height of the viewport and
+     swallowed clicks on those buttons the moment a scroll made it visible. */
+  top: var(--scrubber-top, 0px);
+  right: 0;
+  width: var(--scrubber-width);   /* hit area, and the column the grid reserves */
+  height: calc(100vh - var(--scrubber-top, 0px));
+  height: calc(100dvh - var(--scrubber-top, 0px));
+  z-index: 60;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  /* Stops a drag on the rail from scrolling the page instead of seeking. */
+  touch-action: none;
+  /* The rail itself paints nothing; its children do. */
+  user-select: none;
+}
+
+#scrubber.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/*
+  The grid gives up the rail's column while the rail exists, so the two never
+  overlap - no tick drawn across a photo, and no tile hidden under a hit area
+  that becomes click-catching after a scroll. The class is toggled by
+  client/scrubber.ts, which mirrors the rail's own visibility.
+
+  DESKTOP ONLY, deliberately. A phone's grid is edge-to-edge and 44px of it is a
+  real fraction of the screen, so there the rail goes back to floating over the
+  last tile column and the mobile `--scrubber-width` is narrowed to keep the
+  tap-swallowing strip small. That is the trade the user picked, and it is the
+  same one Immich's own mobile scrubber makes.
+*/
+@media (min-width: 641px) {
+  body.has-timeline #gallery {
+    margin-right: var(--scrubber-width);
+  }
+}
+
+#scrubber[hidden] {
+  display: none;
+}
+
+/* The hairline the ticks hang off. */
+#scrubber::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 10px;
+  width: 1px;
+  background-color: color-mix(in srgb, var(--color-fg) 14%, transparent);
+}
+
+.scrubber-tick {
+  position: absolute;
+  right: 18px;
+  transform: translateY(-50%);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* The month the thumb is in. During a normal scroll the bubble is hidden, so
+   without this the rail shows where you are only while you drag. */
+.scrubber-tick.current {
+  opacity: 1;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.scrubber-thumb {
+  position: absolute;
+  right: 4px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+  transform: translateY(-50%);
+  transition: transform 0.1s ease;
+  pointer-events: none;
+}
+
+#scrubber.dragging .scrubber-thumb {
+  transform: translateY(-50%) scale(1.25);
+}
+
+/* The date bubble rides with the thumb, and only while dragging or hovering -
+   a label pinned beside the cursor during a normal scroll is noise. */
+.scrubber-bubble {
+  position: absolute;
+  right: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 5px 10px;
+  border-radius: 999px;
+  background-color: var(--color-primary);
+  color: var(--color-bg);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+#scrubber:hover .scrubber-bubble,
+#scrubber.dragging .scrubber-bubble {
+  opacity: 1;
+}
+
+@media (max-width: 640px) {
+  /* Narrower rail on mobile: --scrubber-width drops to 44px above, which is
+     both the hit area and the column the grid reserves, so a phone loses less
+     of its (already edge-to-edge) grid width. */
+  .scrubber-tick {
+    font-size: 10px;
+    /* The rail overlays the grid on mobile, so a label can land on a bright
+       photo. Two tight shadows in the page background give it an outline
+       without the boxiness of an actual chip. */
+    text-shadow: 0 0 4px var(--color-bg), 0 0 3px var(--color-bg), 0 0 2px var(--color-bg);
+  }
+}
+
+/* Someone who has asked for less motion still gets the rail, just without the
+   fade and the thumb's scale bounce. */
+@media (prefers-reduced-motion: reduce) {
+  #scrubber,
+  .scrubber-thumb,
+  .scrubber-bubble {
+    transition: none;
+  }
+}

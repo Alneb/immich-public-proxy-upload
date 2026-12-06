@@ -1,0 +1,86 @@
+# Example compose file for the upload fork.
+#
+# Identical to upstream's in every respect that matters (port, env vars,
+# healthcheck), plus the bits the upload feature wants: a config file and a
+# tmpfs for staging in-flight uploads.
+#
+# Uploads are OFF until BOTH of these are true:
+#   1. ipp.upload.enabled is true in config.json (below), and
+#   2. "Allow uploads" is enabled on the shared link, in Immich itself.
+# Immich enforces (2) server-side, so it is not merely a UI toggle.
+
+services:
+  immich-public-proxy:
+    container_name: immich-public-proxy
+    # Build locally rather than pulling: this fork is not published anywhere.
+    #   ./build.sh            builds from this repo
+    #   ./build-upstream.sh   builds latest upstream + the fork on top
+    image: immich-public-proxy-upload:local
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # Reachable from inside this container, not from the browser.
+      - IMMICH_URL=http://immich-server:2283
+      # The address visitors actually use. Setting it explicitly is what makes
+      # the `secure` cookie flag and the same-origin check behave correctly
+      # behind a TLS-terminating reverse proxy.
+      - PUBLIC_BASE_URL=https://share.example.com
+    volumes:
+      # Mount read-only: nothing in the app writes to its config.
+      #
+      # IMPORTANT: this must be the config.json from THIS fork. A config file
+      # written before the fork existed has no "upload" block, uploads default
+      # to off, and the upload UI simply never appears. The container logs the
+      # effective upload status at startup - check it if the button is missing.
+      - ./app/config.json:/app/config.json:ro
+    # ---- Staging for in-flight uploads --------------------------------------
+    #
+    # Uploads are written to a temp file so they can be validated COMPLETELY
+    # before Immich sees a byte. Pick ONE of the two options below.
+    #
+    # A tmpfs is RAM. That is ideal for photos and short clips, and actively
+    # dangerous once you allow multi-gigabyte video: `maxStagingMb` defaults to
+    # 16 GB, and a tmpfs that large will cheerfully OOM the host.
+    #
+    # RULE: tmpfs size (or volume free space) must be >= ipp.upload.maxStagingMb.
+    #
+    # Option A - tmpfs, for photos and small clips. Lower maxFileSizeMb and
+    # maxStagingMb to match, e.g. 500 / 2048:
+    # tmpfs:
+    #   - /tmp/ipp-uploads:mode=700,uid=1000,gid=1000,size=2g
+    #
+    # Option B (default here) - a disk-backed volume, for large video. Slower
+    # than RAM, but it cannot take the host down and it matches the 16 GB
+    # default staging budget.
+    volumes:
+      - ipp-staging:/tmp/ipp-uploads
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/share/healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+    # Hardening. None of this is required, all of it is cheap, and it matters
+    # more now that strangers can send this container files.
+    # The staging volume is the only thing written to, so the rest of the
+    # filesystem stays read-only.
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+# Optional: a virus scanner for uploads. Point ipp.upload.clamav at it:
+#   "clamav": { "enabled": true, "host": "clamav", "port": 3310 }
+#
+#  clamav:
+#    image: clamav/clamav:latest
+#    restart: unless-stopped
+#    volumes:
+#      - clamav-db:/var/lib/clamav
+#
+volumes:
+  ipp-staging:
+# volumes:
+#   clamav-db:

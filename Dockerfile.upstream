@@ -1,0 +1,68 @@
+# Build a fresh upstream release with the fork applied on top, inside the image.
+#
+# WHAT THIS IS FOR
+# ----------------
+# Upstream ships one to three releases a month and will never carry this
+# feature, so the standing question is "does the fork still apply to today's
+# upstream?". This Dockerfile answers it as a build: it clones upstream at
+# IPP_REF, runs overlay/patch.mjs, and fails the build LOUDLY if a required
+# edit no longer applies.
+#
+# It deliberately does NOT silently fall back to the fork's own copy of a file.
+# A build that quietly ships last month's code while claiming to be upstream's
+# latest is worse than a build that stops and tells you what moved.
+
+FROM node:lts-alpine AS source
+
+RUN apk --no-cache add git
+
+ARG IPP_REPO=https://github.com/alangrainger/immich-public-proxy.git
+# Default to the pinned upstream base. Pass IPP_REF=main to track the tip, or a
+# tag like v3.3.1 to build a specific release.
+ARG IPP_REF=main
+
+WORKDIR /build
+# Full history, not a shallow clone: `git apply --3way` needs the base commit's
+# blobs to merge against, and a depth-limited clone will not have them.
+RUN git clone "${IPP_REPO}" upstream \
+    && git -C upstream checkout "${IPP_REF}" \
+    && echo "upstream is at $(git -C upstream rev-parse --short HEAD)"
+
+# The fork's own tree, used as the source of the overlay.
+COPY overlay/ /build/fork/overlay/
+COPY app/ /build/fork/app/
+COPY .git/ /build/fork/.git/
+
+RUN node /build/fork/overlay/patch.mjs /build/upstream
+
+FROM node:lts-alpine AS builder
+
+USER node
+WORKDIR /app
+COPY --from=source --chown=node:node /build/upstream/app/ ./
+
+RUN npm install \
+    && npx tsc \
+    && npx tsc -p tsconfig.client.json
+
+# The gate that makes this build trustworthy: a patch that applied cleanly but
+# broke behaviour fails here rather than in production.
+RUN npx vitest run
+
+FROM node:lts-alpine AS runner
+
+RUN apk --no-cache add curl
+
+USER node
+WORKDIR /app
+COPY --from=builder --chown=node:node app/ ./
+
+RUN npm install --omit=dev
+
+ARG PACKAGE_VERSION
+ENV APP_VERSION=${PACKAGE_VERSION}
+ENV NODE_ENV=production
+
+RUN mkdir -p /tmp/ipp-uploads && chmod 700 /tmp/ipp-uploads
+
+CMD ["node", "dist/index.js" ]
