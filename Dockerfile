@@ -10,7 +10,7 @@ RUN npm ci \
 
 FROM node:lts-alpine AS runner
 
-RUN apk --no-cache add curl
+RUN apk --no-cache add curl ffmpeg
 
 USER node
 WORKDIR /app

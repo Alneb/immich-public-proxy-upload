@@ -62,9 +62,9 @@
       "enabled": false,
       "path": "upload",
       "maxFileSizeMb": 4096,
-      "maxFilesPerRequest": 500,
-      "maxRequestSizeMb": 32768,
-      "maxStagingMb": 65536,
+      "maxFilesPerRequest": 250,
+      "maxRequestSizeMb": 8192,
+      "maxStagingMb": 16384,
       "allowedExtensions": [
         "jpg",
         "jpeg",
@@ -92,10 +92,10 @@
       "pin": "",
       "rateLimit": {
         "windowSec": 3600,
-        "perIp": 20000,
-        "perShare": 50000,
-        "maxBytesPerIpMb": 524288,
-        "globalConcurrency": 8
+        "perIp": 5000,
+        "perShare": 10000,
+        "maxBytesPerIpMb": 65536,
+        "globalConcurrency": 6
       },
       "pinRateLimit": {
         "windowSec": 900,
@@ -104,7 +104,7 @@
       },
       "clamav": {
         "enabled": false,
-        "host": "127.0.0.1",
+        "host": "clamav",
         "port": 3310,
         "socket": "",
         "timeoutMs": 30000,

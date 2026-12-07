@@ -34,6 +34,8 @@ services:
       # to off, and the upload UI simply never appears. The container logs the
       # effective upload status at startup - check it if the button is missing.
       - ./app/config.json:/app/config.json:ro
+      # Staging for in-flight uploads (disk-backed; see the note below).
+      - ipp-staging:/tmp/ipp-uploads
     # ---- Staging for in-flight uploads --------------------------------------
     #
     # Uploads are written to a temp file so they can be validated COMPLETELY
@@ -50,11 +52,10 @@ services:
     # tmpfs:
     #   - /tmp/ipp-uploads:mode=700,uid=1000,gid=1000,size=2g
     #
-    # Option B (default here) - a disk-backed volume, for large video. Slower
-    # than RAM, but it cannot take the host down and it matches the 16 GB
-    # default staging budget.
-    volumes:
-      - ipp-staging:/tmp/ipp-uploads
+    # Option B (default here, mounted above) - a disk-backed volume, for large
+    # video. Slower than RAM, but it cannot take the host down and it matches the
+    # staging budget. (To use a tmpfs instead, drop the ipp-staging mount above
+    # and uncomment Option A.)
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000/share/healthcheck"]
       interval: 30s
@@ -71,16 +72,26 @@ services:
     cap_drop:
       - ALL
 
-# Optional: a virus scanner for uploads. Point ipp.upload.clamav at it:
-#   "clamav": { "enabled": true, "host": "clamav", "port": 3310 }
-#
-#  clamav:
-#    image: clamav/clamav:latest
-#    restart: unless-stopped
-#    volumes:
-#      - clamav-db:/var/lib/clamav
-#
+  # On-access virus scan for uploads. Enable it in config.json:
+  #   "upload": { "clamav": { "enabled": true, "host": "clamav", "port": 3310 } }
+  # The app fails closed by default (ipp.upload.clamav.failClosed), so if clamd is
+  # unreachable uploads are refused rather than waved through. The proxy image also
+  # bundles ffprobe now, so ipp.upload.probe can be enabled alongside this.
+  clamav:
+    image: clamav/clamav:latest
+    restart: unless-stopped
+    volumes:
+      - clamav-db:/var/lib/clamav
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # clamd takes ~1-2 min to load signatures on first start; grace it.
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 60s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
 volumes:
   ipp-staging:
-# volumes:
-#   clamav-db:
+  clamav-db:
